@@ -15,6 +15,88 @@ base_dir_format = datetime.now().strftime('%d.%m.%y')
 base_dir = f's:\\{base_dir_format}'
 
 
+dth_sub_types = ['beIN Quartar Installment', 'CNE Subscriber', 'MCE staff (CNE staff)',
+                        'BeIN sports CC', 'beIN Bi Installment', 'Corporate Subscriber', 'Temp',
+                        'Bein NC', 'Bulk DTH customer', 'beIN Installment Sub', 'Charge Back']
+
+
+def calculate_periods(df, start_col, end_col):
+    return (
+        (df[start_col] - df[end_col]).dt.days / 91.25
+    ).round().astype("Int64")
+
+
+def add_source_column(df: pd.DataFrame):
+    df = df.copy()
+    df.loc[df['Entity'].str.contains('bein',case=False),'source'] = 'beIN Dealers '
+    df.loc[df['Entity'] == 'beIN Head Office', 'source'] = 'beIN Direct Sales'
+    df.loc[df['Entity'] == 'CNE Head office', 'source'] = 'CNE Head office'
+    df.loc[df['Entity'].str.contains('cne comm', case=False) , 'source'] = 'CNE Head office'
+    df.loc[df['Entity'].str.contains('fawry', case=False) , 'source'] = 'CNE Head office'
+    df.loc[df['Entity'].str.contains('CNE Maintainance', case=False) , 'source'] = 'CNE Head office'
+    df.loc[df['Entity'].str.contains('showroom',case=False), 'source'] = 'CNE Showrooms'  
+    df.loc[df['source'].isna(), 'source'] = 'CNE Dealers'
+  
+    return df
+
+def filter_main_packages(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df['Start Date'] = pd.to_datetime( df['Start Date'], dayfirst=True, errors='coerce')
+    df['End Date'] = pd.to_datetime( df['End Date'], dayfirst=True, errors='coerce')
+
+    df['Next Billing Date'] = pd.to_datetime( df['Next Billing Date'], dayfirst=True, errors='coerce')
+
+    main_plans2 = [
+                    'beIN Sports',
+                    'beIN Sports prom',
+                    'beIN SPORTS 10.2014',
+                    'beIN Full Package',
+                    'ULTMTrplNov23',
+                    'ULTM-DulNov23',
+                    'beIN full temp',
+                    'ULTMAdvnNov23',
+                    'beIN Basic Package',
+                    'beIN Entertainement',
+                    'Kickoff',
+                    'beIN Basic',
+                    'beIN Top Entertainment',
+                    'Kickoff-NC',
+                    'Kickoff Act BTS 2021',
+                    'beIN Access Laliga'
+                    ]
+
+    main_pck_filter = df["Plan"].str.contains(
+        r"prem|ulti|toget",
+        case=False,
+        na=False
+    ) | df['Plan'].isin(main_plans2)
+
+    df = df.loc[main_pck_filter].copy()
+    df = df.loc [~((df['Status']=='DIS') & (df['End Date']> pd.Timestamp.today().normalize()))] # disconnected wrong transaction
+    df = df.loc [(df['Start Date']<= pd.Timestamp.today().normalize())] # ignore future plans, get only currect
+    return df
+
+def filter_only_last_pck_on_file(df: pd.DataFrame):
+    df = df.copy()
+    df = df.sort_values(['Customer Number','End Date'], ascending=[False,False]).drop_duplicates(subset=['Customer Number'], keep='first')
+    return df
+
+def filter_dth_types(df: pd.DataFrame) -> pd.DataFrame:
+
+    dth = df.loc[df['Customer Type'].isin(dth_sub_types)].copy()
+
+    return dth
+
+
+def filter_6month_packages(df: pd.DataFrame) -> pd.DataFrame:
+    main_6m_filter = df["Plan"].isin(['Premium 6 Months', 'ULTIMATE 6 Months Contract', 'Together 6 Months'])
+    
+    df = df.loc[main_6m_filter].copy()
+    # df = df.loc [~((df['Status']=='DIS') & (df['End Date']> pd.Timestamp.today().normalize()))]
+    # df = df.loc [(df['Start Date']<= pd.Timestamp.today().normalize())]
+
+    return df
+
 
 def insert_or_update(df, row_id, new_value):
     if df['date'].eq(row_id).any():  # Check if row exists
@@ -192,3 +274,5 @@ def sendMail(subject,body,to=['mturky@cne.com.eg'],cc=None,attachments=None,user
             content=open(f'{a}', "rb").read())
             m.attach(att)
     m.send()
+
+

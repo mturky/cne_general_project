@@ -14,7 +14,7 @@ def main():
 
     folder = filedialog.askdirectory(
         title="Select folder containing CSV files"
-    )
+    )   
     root.destroy()
 
     if not folder:
