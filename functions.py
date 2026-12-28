@@ -78,7 +78,7 @@ def filter_main_packages(df: pd.DataFrame) -> pd.DataFrame:
 
 def filter_only_last_pck_on_file(df: pd.DataFrame):
     df = df.copy()
-    df = df.sort_values(['Customer Number','End Date'], ascending=[False,False]).drop_duplicates(subset=['Customer Number'], keep='first')
+    df = df.sort_values(['Customer Number','Status','End Date'], ascending=[False,True,False]).drop_duplicates(subset=['Customer Number'], keep='first')
     return df
 
 def filter_dth_types(df: pd.DataFrame) -> pd.DataFrame:
@@ -86,6 +86,15 @@ def filter_dth_types(df: pd.DataFrame) -> pd.DataFrame:
     dth = df.loc[df['Customer Type'].isin(dth_sub_types)].copy()
 
     return dth
+
+def unify_main_pck_names(df:pd.DataFrame):
+    df= df.copy()
+    df.loc[df['Plan'].str.contains('toget',case=False),'Plan'] = 'Together'
+    df.loc[df['Plan'].str.contains('prem',case=False),'Plan'] = 'Premium'
+    df.loc[df['Plan'].str.contains('ulti',case=False),'Plan'] = 'Ultimate'
+
+    return df
+
 
 
 def filter_6month_packages(df: pd.DataFrame) -> pd.DataFrame:
